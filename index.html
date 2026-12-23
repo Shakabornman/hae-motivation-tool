@@ -110,6 +110,9 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
   .output-box{border:none;padding:0;font-size:11pt;background:white;min-height:unset}
   .print-hdr{display:block!important}
 }
+.scan-checks{margin-top:12px;background:#fffaf0;border:1px solid #f6ad55;border-radius:8px;padding:12px 14px;font-size:12px;color:#7b341e;line-height:1.6}
+.scan-checks ul{margin-left:18px}
+@media print{.scan-checks{display:none!important}}
 .print-hdr{display:none;margin-bottom:22px;padding-bottom:12px;border-bottom:2px solid #1a3a5c}
 .print-hdr .ph1{font-size:15pt;font-weight:700;letter-spacing:2px;color:#1a3a5c;text-align:center}
 .print-hdr .ph2{font-size:9pt;color:#555;letter-spacing:1px;text-transform:uppercase;margin-top:3px;text-align:center}
@@ -134,7 +137,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
     <div class="org">Hospital at Ekhaya</div>
     <div class="title">Medical Motivation Assistant</div>
   </div>
-  <span class="version-badge">AI-Assisted v3.0</span>
+  <span class="version-badge">AI-Assisted v3.1</span>
 </div>
 
 <div class="stepper" id="stepper">
@@ -146,7 +149,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
   <div class="step-line"></div>
   <div class="step" id="s3"><div class="step-circle">4</div><div class="step-label">Investigations</div></div>
   <div class="step-line"></div>
-  <div class="step" id="s4"><div class="step-circle">5</div><div class="step-label">Treatment &amp; LOS</div></div>
+  <div class="step" id="s4"><div class="step-circle">5</div><div class="step-label" id="lbl-step4">Treatment &amp; LOS</div></div>
   <div class="step-line"></div>
   <div class="step" id="s5"><div class="step-circle">6</div><div class="step-label">Motivation</div></div>
 </div>
@@ -155,6 +158,17 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
 
 <!-- STEP 1: PATIENT + CASE DESCRIPTION -->
 <div id="step-0">
+  <div class="card">
+    <div class="card-title">Start from a scan (optional)</div>
+    <div class="card-sub">Upload the visit file (PDF, or a photo of one page, up to 5 MB). The form is filled in for you to check and correct. The scan is sent to the AI reading service (Anthropic, outside South Africa) and is not saved by this tool.</div>
+    <input type="file" id="scanFile" accept="application/pdf,image/jpeg,image/png" style="margin-bottom:10px;font-size:13px;max-width:100%">
+    <button class="ai-btn" id="scanBtn" onclick="readScan()">
+      <div class="spinner"></div>
+      <span class="btn-text">✦ Read Scan &amp; Fill Form</span>
+    </button>
+    <div id="scanStatus" role="status" style="font-size:12px;color:#4a5568;margin-top:8px"></div>
+    <div class="scan-checks" style="display:none"></div>
+  </div>
   <div class="card">
     <div class="card-title">Patient Demographics</div>
     <div class="card-sub">Complete all patient details. These will appear in the header of the final motivation document.</div>
@@ -167,7 +181,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
       <div class="field-group"><label>Sex</label>
         <select id="p-sex"><option value="">Select</option><option>Male</option><option>Female</option></select>
       </div>
-      <div class="field-group"><label>Admission Date</label><input type="date" id="p-admit-date"></div>
+      <div class="field-group"><label id="lbl-admit">Admission Date</label><input type="date" id="p-admit-date"></div>
     </div>
     <div class="grid-2">
       <div class="field-group"><label>Medical Aid Name</label><input type="text" id="p-ma-name" placeholder="e.g. Discovery Health"></div>
@@ -180,7 +194,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
     <div class="grid-2">
       <div class="field-group"><label>Submission Date</label><input type="date" id="p-submit-date"></div>
       <div class="field-group"><label>Motivation Type</label>
-        <select id="motType"><option value="initial">Initial Admission</option><option value="extended">Extended Stay / Re-authorisation</option></select>
+        <select id="motType" onchange="applyType()"><option value="initial">Initial Admission</option><option value="extended">Extended Stay / Re-authorisation</option><option value="er">Casualty / ER visit</option></select>
       </div>
     </div>
   </div>
@@ -222,7 +236,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
   <div class="card">
     <div class="card-title">Vitals &amp; Examination</div>
     <div class="card-sub">Pre-filled where the AI found values. Check, correct, and complete all relevant fields.</div>
-    <div class="section-lbl">Vitals on Admission</div>
+    <div class="section-lbl" id="lbl-vitals">Vitals on Admission</div>
     <div class="grid-3">
       <div class="field-group"><label>BP (mmHg)</label><input type="text" id="f-bp" placeholder="e.g. 162/102"></div>
       <div class="field-group"><label>Pulse (bpm)</label><input type="number" id="f-pulse" placeholder="e.g. 113"></div>
@@ -291,16 +305,16 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
   </div>
   <div class="nav-row">
     <button class="btn-back" onclick="goStep(2)">← Back</button>
-    <button class="btn-next" onclick="goStep(4)">Next: Treatment &amp; LOS →</button>
+    <button class="btn-next" id="btn-to-4" onclick="goStep(4)">Next: Treatment &amp; LOS →</button>
   </div>
 </div>
 
 <!-- STEP 5: TREATMENT & LOS -->
 <div id="step-4" style="display:none">
   <div class="card">
-    <div class="card-title">Treatment &amp; Length of Stay</div>
-    <div class="card-sub">Complete treatment details and the LOS request.</div>
-    <div class="field-group"><label>IV / Inpatient treatment</label><textarea id="f-treatment" rows="2" placeholder="e.g. IV Rocephin, IVI supportive treatment, glucose control"></textarea></div>
+    <div class="card-title" id="title-step4">Treatment &amp; Length of Stay</div>
+    <div class="card-sub" id="sub-step4">Complete treatment details and the LOS request.</div>
+    <div class="field-group"><label id="lbl-treatment">IV / Inpatient treatment</label><textarea id="f-treatment" rows="2" placeholder="e.g. IV Rocephin, IVI supportive treatment, glucose control"></textarea></div>
     <div class="field-group"><label>Discharge medication</label><input type="text" id="f-discharge-meds" placeholder="e.g. Oral antibiotics, antihypertensives, Metformin 880mg"></div>
     <div id="progress-section" style="display:none">
       <hr class="section-sep">
@@ -308,12 +322,28 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
       <div id="day-list"></div>
       <button class="add-custom-btn" onclick="addDay()">+ Add progress day</button>
     </div>
+    <div id="los-section">
     <hr class="section-sep">
     <div class="grid-2">
       <div class="field-group"><label>Days requested</label><input type="number" id="f-los-days" placeholder="e.g. 5"></div>
       <div class="field-group"><label>Reason for LOS</label><input type="text" id="f-los-reason" placeholder="e.g. IV antibiotics + BP control"></div>
     </div>
     <div class="field-group"><label>Discharge plan</label><input type="text" id="f-discharge-plan" placeholder="e.g. Discharged on oral antibiotics and antihypertensives"></div>
+    </div>
+    <div id="er-section" style="display:none">
+      <hr class="section-sep">
+      <div class="section-lbl">Casualty / ER visit</div>
+      <div class="grid-3">
+        <div class="field-group"><label>Attending doctor</label><input type="text" id="f-doctor" placeholder="e.g. Dr Dlamini"></div>
+        <div class="field-group"><label>Arrival time</label><input type="time" id="f-er-arrival"></div>
+        <div class="field-group"><label>Discharge time</label><input type="time" id="f-er-discharge"></div>
+      </div>
+      <div class="field-group"><label>Clinical summary (goes into the letter)</label><textarea id="f-er-summary" rows="4"></textarea></div>
+      <div class="field-group"><label>Why this needed urgent care (check with the doctor)</label><textarea id="f-er-urgency" rows="3" placeholder="e.g. Sudden onset; what had to be ruled out"></textarea></div>
+      <div class="field-group"><label>Pain score on arrival</label><input type="text" id="f-er-pain" placeholder="e.g. 7/10"></div>
+      <div class="field-group"><label>Outcome (condition, pain score and vitals on discharge)</label><textarea id="f-er-outcome" rows="2" placeholder="e.g. Pain 0/10, BP 130/80, discharged home with a script"></textarea></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5"><input type="checkbox" id="f-er-emergency" style="margin-top:3px"><span>The doctor confirms this was an emergency: a sudden, unexpected condition needing immediate treatment to avoid serious harm or risk to life. The letter then asks for PMB funding.</span></label>
+    </div>
   </div>
   <div class="nav-row">
     <button class="btn-back" onclick="goStep(3)">← Back</button>
@@ -331,6 +361,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#1a2332;mi
     </div>
     <div class="card-title">Generated Motivation</div>
     <div class="card-sub">Review carefully before submitting to the medical aid. Copy or export as PDF.</div>
+    <div class="scan-checks" style="display:none;margin-bottom:12px"></div>
     <div class="output-box" id="output-box"></div>
     <div class="output-actions">
       <button class="out-btn copy" id="copyBtn" onclick="copyOut()">Copy Text</button>
@@ -422,7 +453,8 @@ const FIELD_IDS = [
   'f-bp','f-pulse','f-resp','f-temp','f-spo2','f-glucose',
   'f-chest','f-abdo','f-cns','f-other-exam',
   'f-crp','f-wcc','f-neut','f-eosino','f-plt','f-hba1c','f-pct','f-hb','f-other-inv',
-  'f-treatment','f-discharge-meds','f-los-days','f-los-reason','f-discharge-plan'
+  'f-treatment','f-discharge-meds','f-los-days','f-los-reason','f-discharge-plan',
+  'f-doctor','f-er-arrival','f-er-discharge','f-er-summary','f-er-urgency','f-er-pain','f-er-outcome'
 ];
 
 function saveState() {
@@ -448,10 +480,7 @@ function goStep(n) {
   document.getElementById('step-' + n).style.display = 'block';
   restoreState();
   updateStepper();
-  if (n === 4) {
-    document.getElementById('progress-section').style.display =
-      document.getElementById('motType').value === 'extended' ? 'block' : 'none';
-  }
+  applyType();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -491,7 +520,7 @@ function renderExtraTags() {
   extraSymptoms.forEach((s, i) => {
     const t = document.createElement('div');
     t.className = 'tag';
-    t.innerHTML = `${s}<button class="rm" onclick="removeExtraSym(${i})">✕</button>`;
+    t.innerHTML = `${esc(s)}<button class="rm" onclick="removeExtraSym(${i})">✕</button>`;
     c.appendChild(t);
   });
 }
@@ -644,6 +673,10 @@ async function analyseCase() {
   }
 }
 
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function renderDiagnoses(diagnoses) {
   const container = document.getElementById('dx-suggestions');
   container.innerHTML = '';
@@ -655,13 +688,13 @@ function renderDiagnoses(diagnoses) {
     const card = document.createElement('div');
     card.className = 'dx-card selected';
     const confColor = dx.confidence==='high'?'#2f855a':dx.confidence==='medium'?'#c05621':'#718096';
-    const codesHtml = (dx.codes||[]).map(c=>`<span class="dx-code">${c}</span>`).join('');
+    const codesHtml = (dx.codes||[]).map(c=>`<span class="dx-code">${esc(c)}</span>`).join('');
     card.innerHTML = `
       <div class="dx-check">✓</div>
       <div class="dx-card-body">
-        <div class="dx-name">${dx.name}</div>
-        <div style="margin-top:4px">${codesHtml}<span style="font-size:10px;color:${confColor};margin-left:6px;font-weight:600;text-transform:uppercase">${dx.confidence} confidence</span></div>
-        <div class="dx-reason">${dx.reason||''}</div>
+        <div class="dx-name">${esc(dx.name)}</div>
+        <div style="margin-top:4px">${codesHtml}<span style="font-size:10px;color:${confColor};margin-left:6px;font-weight:600;text-transform:uppercase">${esc(dx.confidence)} confidence</span></div>
+        <div class="dx-reason">${esc(dx.reason)}</div>
       </div>`;
     card.onclick = () => {
       card.classList.toggle('selected');
@@ -705,6 +738,89 @@ function prefillFields(e) {
     const sel = document.getElementById('p-sex');
     Array.from(sel.options).forEach(o => { if (o.value.toLowerCase()===e.sex.toLowerCase()) sel.value = o.value; });
   }
+}
+
+// ── Motivation type ──
+function applyType() {
+  const t = document.getElementById('motType').value, er = t === 'er';
+  const set = (id, text) => { document.getElementById(id).textContent = text; };
+  set('lbl-admit', er ? 'Visit Date' : 'Admission Date');
+  set('lbl-vitals', er ? 'Vitals on Arrival' : 'Vitals on Admission');
+  set('lbl-step4', er ? 'Treatment & Outcome' : 'Treatment & LOS');
+  set('title-step4', er ? 'Treatment & Outcome' : 'Treatment & Length of Stay');
+  set('sub-step4', er ? 'Treatment given in casualty and how the patient left.' : 'Complete treatment details and the LOS request.');
+  set('lbl-treatment', er ? 'Treatment given in casualty' : 'IV / Inpatient treatment');
+  set('btn-to-4', er ? 'Next: Treatment & Outcome →' : 'Next: Treatment & LOS →');
+  document.getElementById('los-section').style.display = er ? 'none' : 'block';
+  document.getElementById('er-section').style.display = er ? 'block' : 'none';
+  document.getElementById('progress-section').style.display = t === 'extended' ? 'block' : 'none';
+}
+
+// ── Fill the form from a scan ──
+function setField(id, val) {
+  const el = document.getElementById(id);
+  el.value = val || '';
+  el.dataset.sv = el.value;
+}
+
+function clearCase() {
+  FIELD_IDS.filter(id => id !== 'p-submit-date' && id !== 'motType').forEach(id => setField(id, ''));
+  document.getElementById('f-er-emergency').checked = false;
+  document.querySelectorAll('#sym-chips .chip.active').forEach(c => c.classList.remove('active'));
+  extraSymptoms = []; renderExtraTags();
+  dayBlockCount = 0; aiData = {};
+  ['dx-suggestions', 'custom-dx-area', 'day-list', 'output-box'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+  showChecks([]);
+}
+
+function showChecks(checks) {
+  document.querySelectorAll('.scan-checks').forEach(box => {
+    box.style.display = checks.length ? 'block' : 'none';
+    box.innerHTML = checks.length ? '<strong>Check before sending:</strong><ul>' + checks.map(c => `<li>${esc(c)}</li>`).join('') + '</ul>' : '';
+  });
+}
+
+function fillFromScan(r) {
+  const p = r.patient;
+  setField('motType', r.visit_type);
+  const map = { 'p-name':p.name, 'p-id':p.id_number, 'p-age':p.age, 'p-sex':p.sex, 'p-ma-name':p.medical_aid, 'p-ma-no':p.member_no,
+    'p-file-no':p.file_no, 'p-admit-date':r.visit_date, 'f-doctor':r.doctor, 'f-er-arrival':r.arrival_time, 'f-er-discharge':r.discharge_time,
+    'f-other-exam':r.other_exam, 'f-other-inv':r.other_investigations, 'f-er-pain':r.pain_arrival, 'f-er-outcome':r.outcome,
+    'f-er-summary':r.case_description, 'f-er-urgency':r.urgency_reason, 'caseText':r.case_description };
+  Object.entries(map).forEach(([id, v]) => setField(id, v));
+  renderDiagnoses(r.diagnoses);
+  prefillFields(r.extracted);
+  applyType();
+  showChecks(r.checks);
+}
+
+const toBase64 = (file) => new Promise((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result).split(',')[1]);
+  fr.onerror = () => reject(new Error('Could not open the file.'));
+  fr.readAsDataURL(file);
+});
+
+async function readScan() {
+  const file = document.getElementById('scanFile').files[0];
+  if (!file) { alert('Choose the scan first.'); return; }
+  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) { alert('Use a PDF, JPG or PNG.'); return; }
+  if (file.size > 5 * 1024 * 1024) { alert('The file is larger than 5 MB. Scan at a lower quality and try again.'); return; }
+  const started = gv('p-name') || gv('caseText');
+  if (started && !confirm('This replaces everything on the form. Continue?')) return;
+  const btn = document.getElementById('scanBtn'), status = document.getElementById('scanStatus');
+  const lock = (on) => { btn.classList.toggle('loading', on); btn.disabled = on; document.querySelectorAll('.btn-next, #analyseBtn').forEach(b => { b.disabled = on; }); };
+  lock(true); status.textContent = 'Reading the scan. This can take a minute or two.';
+  try {
+    const res = await window.haeScan({ task: 'motivationScan', mediaType: file.type, data: await toBase64(file) });
+    clearCase();
+    fillFromScan(res.data.result);
+    status.textContent = 'Form filled. Check every field against the paper, then press Next.';
+  } catch (err) {
+    status.textContent = '';
+    alert('The scan could not be read.\n\n' + err.message);
+  }
+  lock(false);
 }
 
 // ── Day blocks ──
@@ -756,6 +872,7 @@ function generateMotivation() {
   const treatment=gv('f-treatment'),dischMeds=gv('f-discharge-meds');
   const losDays=gv('f-los-days'),losReason=gv('f-los-reason'),dischPlan=gv('f-discharge-plan');
 
+  const er = mt === 'er';
   const fmtDate = d => { if(!d) return ''; const p=d.split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d; };
 
   let lines = [];
@@ -763,12 +880,16 @@ function generateMotivation() {
   // ── HEADER BLOCK ──
   lines.push('═══════════════════════════════════════════════════');
   lines.push('         HOSPITAL AT EKHAYA — MEDICAL MOTIVATION');
+  if (er) lines.push('              CASUALTY / EMERGENCY ROOM VISIT');
   lines.push('═══════════════════════════════════════════════════');
   lines.push('');
   if (pName)     lines.push(`Patient Name:          ${pName}`);
   if (pId)       lines.push(`ID Number:             ${pId}`);
   if (pAge||pSex) lines.push(`Age / Sex:             ${[pAge?pAge+' years':'',pSex].filter(Boolean).join(' / ')}`);
-  if (pAdmit)    lines.push(`Admission Date:        ${fmtDate(pAdmit)}`);
+  if (pAdmit)    lines.push(`${er ? 'Visit Date:            ' : 'Admission Date:        '}${fmtDate(pAdmit)}`);
+  if (er && gv('f-er-arrival'))   lines.push(`Arrived:               ${gv('f-er-arrival')}`);
+  if (er && gv('f-er-discharge')) lines.push(`Discharged:            ${gv('f-er-discharge')}`);
+  if (er && gv('f-doctor'))       lines.push(`Attending Doctor:      ${gv('f-doctor')}`);
   if (pMaName)   lines.push(`Medical Aid:           ${pMaName}`);
   if (pMaNo)     lines.push(`Membership No.:        ${pMaNo}`);
   if (pFileNo)   lines.push(`File / Folder No.:     ${pFileNo}`);
@@ -788,6 +909,8 @@ function generateMotivation() {
     lines.push('');
   }
 
+  if (er && gv('f-er-summary')) { lines.push('Clinical summary:'); lines.push(gv('f-er-summary')); lines.push(''); }
+
   // ── PRESENTING COMPLAINT ──
   if (symptoms.length > 0) {
     lines.push('Came in with:');
@@ -797,6 +920,7 @@ function generateMotivation() {
 
   // ── VITALS ──
   const vitals=[];
+  if (er && gv('f-er-pain')) vitals.push(`Pain on arrival:   ${gv('f-er-pain')}`);
   if (bp)      vitals.push(`Blood pressure:    ${bp} mmHg`);
   if (pulse)   vitals.push(`Pulse:             ${pulse} bpm`);
   if (resp)    vitals.push(`Respiratory rate:  ${resp}`);
@@ -826,6 +950,8 @@ function generateMotivation() {
   if (otherInv) invLines.push(otherInv);
   if (invLines.length > 0) { lines.push('Blood results:'); invLines.forEach(i=>lines.push(`  ${i}`)); lines.push(''); }
 
+  if (er && gv('f-er-urgency')) { lines.push('Why urgent care was needed:'); lines.push(gv('f-er-urgency')); lines.push(''); }
+
   // ── DAY PROGRESS ──
   if (mt === 'extended') {
     document.querySelectorAll('.day-block').forEach((block,idx) => {
@@ -844,8 +970,17 @@ function generateMotivation() {
   if (treatment) { lines.push('Patient treated with:'); lines.push(`  ${treatment}`); lines.push(''); }
   if (dischMeds) { lines.push(`Discharged on: ${dischMeds}`); lines.push(''); }
 
+  if (er && gv('f-er-outcome')) { lines.push('Outcome:'); lines.push(`  ${gv('f-er-outcome')}`); lines.push(''); }
+
+  // ── ER REQUEST ──
+  if (er) {
+    lines.push(document.getElementById('f-er-emergency').checked
+      ? 'The attending doctor confirms this was an emergency medical condition. We request that this casualty visit be funded as a Prescribed Minimum Benefit.'
+      : 'We request that this casualty visit be reviewed for funding from risk benefits.');
+  }
+
   // ── LOS REQUEST ──
-  if (losDays || losReason) {
+  if (!er && (losDays || losReason)) {
     if (mt === 'initial') {
       lines.push(losDays && losReason
         ? `Please authorise length of stay for ${losDays} days to cover ${losReason}.`
@@ -858,7 +993,7 @@ function generateMotivation() {
         : `Please extend LOS to cover ${losReason}.`);
     }
   }
-  if (dischPlan) lines.push(`Discharge plan: ${dischPlan}`);
+  if (!er && dischPlan) lines.push(`Discharge plan: ${dischPlan}`);
 
   lines.push('');
   lines.push('───────────────────────────────────────────────────');
@@ -904,6 +1039,7 @@ const app = initializeApp({ apiKey: "AIzaSyBla6UBluNcWVKPSU8U30IuTSubLb7R2Kc", a
 const auth = getAuth(app), db = getFirestore(app);
 // AI analysis goes through the signed-in function aiAssist (EC-049); the prompt and key live on the server.
 window.haeAi = httpsCallable(getFunctions(app, 'europe-west1'), 'aiAssist');
+window.haeScan = httpsCallable(getFunctions(app, 'europe-west1'), 'aiAssist', { timeout: 300000 });
 const ALLOWED = ['executive', 'finance', 'nursing'];
 const $ = (id) => document.getElementById(id);
 $('gBtn').addEventListener('click', async () => {
